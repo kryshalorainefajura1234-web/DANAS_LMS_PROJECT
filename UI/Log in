@@ -1,0 +1,393 @@
+import tkinter as tk
+from tkinter import font
+from tkinter import messagebox
+from PIL import Image, ImageTk, ImageFilter
+
+class DANASLogin:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("DANAS - PUP LMS Portal")
+        self.root.state('zoomed') 
+        self.root.resizable(False, False)
+
+        # Color Definitions
+        self.maroon = "#631214"       
+        self.maroon_card = "#3d080a"  
+        self.maroon_btn = "#800c0e"   
+        self.yellow = "#dba413"       
+        self.white = "#ffffff"        
+        self.black = "#000000"  
+
+        # Named fonts
+        self.font_left_header = ("Georgia", 13, "bold")       
+        self.font_serif = ("Georgia", 11)              
+        self.font_serif_bold = ("Georgia", 11, "bold") 
+        self.font_serif_small_bold = ("Georgia", 11, "bold")
+        self.font_serif_italic = ("Georgia", 10, "italic") 
+        self.font_small_serif = ("Georgia", 9)
+        self.font_serif_underline = ("Georgia", 11, "underline")
+
+        # Image local paths
+        self.bg_image_path = r"C:\UI Code to be Downloaded\img 1.jpg"
+        self.logo_image_path = r"C:\UI Code to be Downloaded\img 2.png"
+
+        # Canvas
+        self.main_canvas = tk.Canvas(self.root, bd=0, highlightthickness=0)
+        self.main_canvas.pack(fill="both", expand=True)
+
+        # Background
+        self.bg_canvas_id = self.main_canvas.create_image(0, 0, anchor="nw")
+        try:
+            self.raw_bg = Image.open(self.bg_image_path)
+            self.blurred_bg = self.raw_bg.filter(ImageFilter.GaussianBlur(radius=1))
+        except FileNotFoundError:
+            self.blurred_bg = None
+            self.main_canvas.configure(bg="#1e0304")
+
+        self.logo_elements()
+        self.root.bind("<Configure>", self.layout)
+
+    def logo_elements(self):
+        try:
+            raw_logo = Image.open(self.logo_image_path)
+            resized_logo = raw_logo.resize((45, 45), Image.Resampling.LANCZOS)
+            self.logo_photo = ImageTk.PhotoImage(resized_logo)
+            self.logo_id = self.main_canvas.create_image(50, 60, image=self.logo_photo, anchor="w")
+        except FileNotFoundError:
+            self.logo_id = self.main_canvas.create_text(50, 60, text="★", font=("Georgia", 24, "bold"), fill=self.yellow, anchor="w")
+
+        self.univ_text_id = self.main_canvas.create_text(
+            110, 60,
+            text="Polytechnic University of the Philippines",
+            font=self.font_left_header,
+            fill=self.white,
+            anchor="w",
+            justify="left"
+        )
+        
+        # Vertical Separator Column Line
+        self.sep_line_id = self.main_canvas.create_line(0, 0, 0, 0, fill=self.white, width=1)
+
+        # 2. Top Centered Title 
+        self.title_canvas_ids = []
+        self.title_segments = [
+            ("Mula Sa'Yo, Para sa Bayan   ", self.white),
+            ("|", self.white),   ("    DANAS", self.white), 
+        ]
+        
+        self.title_font = font.Font(family="Georgia", size=13, weight="bold")
+        for text, color in self.title_segments:
+            seg_id = self.main_canvas.create_text(
+                0, 0, text=text, font=self.title_font, fill=color, anchor="w"
+            )
+            self.title_canvas_ids.append(seg_id)
+
+        self.danas_desc_ids = []
+        self.danas_desc_segments = [
+            ("D", self.yellow), ("igital ", self.white),
+            ("A", self.yellow), ("cademy for ", self.white),
+            ("N", self.yellow), ("avigating ", self.white),
+            ("A", self.yellow), ("cademic ", self.white),
+            ("S", self.yellow), ("tudies", self.white)
+        ]
+        
+        self.desc_font = font.Font(family="Georgia", size=12, weight="bold")
+        for text, color in self.danas_desc_segments:
+            seg_id = self.main_canvas.create_text(
+                0, 0, text=text, font=self.desc_font, fill=color, anchor="w"
+            )
+            self.danas_desc_ids.append(seg_id)
+
+        # Login Shape Rectangle Card
+        self.login_card_id = self.main_canvas.create_rectangle(
+            0, 0, 0, 0, fill=self.maroon, outline="", width=0, stipple="gray75"
+        )
+
+        self.login_header_id = self.main_canvas.create_text(
+            0, 0, text="Log in", font=("Georgia", 24, "bold"), fill=self.white, anchor="nw"
+        )
+
+        # Username entry container box
+        self.user_container = tk.Frame(self.root, bg="#ffffff", bd=1, relief="flat", width=340, height=55)
+        self.user_container.pack_propagate(False)
+        tk.Label(self.user_container, text="Username", font=self.font_small_serif, fg="#000000", bg="#ffffff").pack(anchor="w", padx=10, pady=(4, 0))
+        self.user_entry = tk.Entry(self.user_container, font=self.font_serif, fg="#000000", bg="#ffffff", bd=0, highlightthickness=0)
+        self.user_entry.pack(fill="x", padx=14, pady=(2, 2))
+        self.user_win_id = self.main_canvas.create_window(0, 0, window=self.user_container, anchor="nw")
+
+        # Password entry container box
+        self.pass_container = tk.Frame(self.root, bg="#ffffff", bd=1, relief="flat", width=340, height=55)
+        self.pass_container.pack_propagate(False)
+        tk.Label(self.pass_container, text="Password", font=self.font_small_serif, fg="#000000", bg="#ffffff").pack(anchor="w", padx=10, pady=(4, 0))
+        self.pass_entry = tk.Entry(self.pass_container, font=self.font_serif, fg="#000000", bg="#ffffff", bd=0, highlightthickness=0, show="•")
+        self.pass_entry.pack(fill="x", padx=14, pady=(2, 2))
+        self.pass_win_id = self.main_canvas.create_window(0, 0, window=self.pass_container, anchor="nw")
+
+        # Action Execu Buttons - Login & Forgot Password
+        self.login_btn = tk.Button(
+            self.root, text="Log In", bg=self.maroon_btn, fg=self.white, font=self.font_serif_bold,
+            bd=0, padx=25, pady=6, activebackground="#4a0507", activeforeground=self.white, cursor="hand2",
+            command=self.handle_main_login
+        )
+        self.login_btn_id = self.main_canvas.create_window(0, 0, window=self.login_btn, anchor="nw")
+
+        self.forgot_link_id = self.main_canvas.create_text(
+            0, 0, text="Forgot Password?", font=self.font_serif_italic, fill=self.white, anchor="ne"
+        )
+        self.main_canvas.tag_bind(self.forgot_link_id, "<Button-1>", lambda e: self.open_forgot_password_window())
+        self.main_canvas.tag_bind(self.forgot_link_id, "<Enter>", lambda e: self.main_canvas.config(cursor="hand2"))
+        self.main_canvas.tag_bind(self.forgot_link_id, "<Leave>", lambda e: self.main_canvas.config(cursor=""))
+
+        # Create Account block
+        self.create_account_container = tk.Frame(self.root, bg="#ffffff", bd=0, width=155, height=38)
+        self.create_account_container.pack_propagate(False)
+        self.create_account_btn = tk.Button(
+            self.create_account_container, text="Create an Account", font=self.font_serif_underline,
+            fg=self.maroon_card, bg="#ffffff", bd=0, activebackground="#eeeeee", activeforeground=self.maroon_card, cursor="hand2",
+            command=self.open_create_account_window
+        )
+        self.create_account_btn.pack(fill="both", expand=True)
+        self.create_account_win_id = self.main_canvas.create_window(0, 0, window=self.create_account_container, anchor="nw")
+
+        # Credits details labels
+        self.photo_credit_id = self.main_canvas.create_text(
+            50, self.root.winfo_screenheight() - 100,  
+            text="POLYTECHNIC UNIVERSITY OF THE PHILIPPINES\nPHOTO: JAMES ONA\nCOMMUNICATION MANAGEMENT OFFICE",
+            font=("Georgia", 9),
+            fill="#a0a0a0",
+            anchor="sw",  
+            justify="left"
+        )
+
+    # Action Program
+    def handle_main_login(self):
+        username = self.user_entry.get().strip()
+        password = self.pass_entry.get().strip()
+        
+        if not username or not password:
+            error_win = tk.Toplevel(self.root)
+            error_win.title("Error")
+            error_win.geometry("320x150")
+            error_win.configure(bg=self.maroon_card)
+            error_win.resizable(False, False)
+            error_win.transient(self.root)
+            error_win.grab_set()
+            
+            mx = self.root.winfo_x() + (self.root.winfo_width() // 2) - 160
+            my = self.root.winfo_y() + (self.root.winfo_height() // 2) - 75
+            error_win.geometry(f"+{mx}+{my}")
+            
+            tk.Label(error_win, text="Error, Try again!", font=self.font_serif_bold, fg=self.white, bg=self.maroon_card).pack(pady=(30, 15))
+            tk.Button(error_win, text="Okay", font=self.font_serif, bg=self.maroon_btn, fg=self.white, bd=0, padx=20, pady=4, command=error_win.destroy).pack()
+        else:
+            self.open_role_selection_window(username)
+
+    def open_role_selection_window(self, username):
+        role_win = tk.Toplevel(self.root)
+        role_win.title("Select Role")
+        role_win.geometry("400x220")
+        role_win.configure(bg=self.maroon_card)
+        role_win.resizable(False, False)
+        role_win.transient(self.root)
+        role_win.grab_set()
+
+        rx = self.root.winfo_x() + (self.root.winfo_width() // 2) - 200
+        ry = self.root.winfo_y() + (self.root.winfo_height() // 2) - 110
+        role_win.geometry(f"+{rx}+{ry}")
+
+        tk.Label(
+            role_win, 
+            text="Student or Faculty", 
+            font=("Georgia", 16, "bold"), 
+            fg=self.white, 
+            bg=self.maroon_card
+        ).pack(pady=(25, 5))
+        
+        tk.Label(
+            role_win, 
+            text="Please select your portal navigation role:", 
+            font=self.font_serif_italic, 
+            fg=self.white, 
+            bg=self.maroon_card
+        ).pack(pady=(0, 20))
+
+        def trigger_access_denied():
+            access_win = tk.Toplevel(role_win)
+            access_win.title("Access Denied")
+            access_win.geometry("340x150")
+            access_win.configure(bg=self.maroon)
+            access_win.resizable(False, False)
+            access_win.transient(role_win)
+            access_win.grab_set()
+
+            ax = role_win.winfo_x() + (role_win.winfo_width() // 2) - 170
+            ay = role_win.winfo_y() + (role_win.winfo_height() // 2) - 75
+            access_win.geometry(f"+{ax}+{ay}")
+
+            tk.Label(
+                access_win, 
+                text="You don't have access", 
+                font=self.font_serif_bold, 
+                fg=self.white, 
+                bg=self.maroon
+            ).pack(pady=(35, 15))
+            
+            tk.Button(
+                access_win, 
+                text="Okay", 
+                font=self.font_serif, 
+                bg=self.maroon_card, 
+                fg=self.white, 
+                bd=0, 
+                padx=25, 
+                pady=4, 
+                command=access_win.destroy
+            ).pack()
+
+        def grant_access(role_type):
+            messagebox.showinfo("Access Granted", f"Welcome to the {role_type} Portal Dashboard!", parent=role_win)
+            role_win.destroy()
+
+        btn_frame = tk.Frame(role_win, bg=self.maroon_card)
+        btn_frame.pack()
+
+        # Simulation Logic: Student option passes, Faculty triggers access verification failure
+        tk.Button(
+            btn_frame, text="Student", font=self.font_serif_bold, bg=self.yellow, fg=self.black,
+            bd=0, padx=20, pady=8, width=10, command=lambda: grant_access("Student")
+        ).grid(row=0, column=0, padx=10)
+
+        tk.Button(
+            btn_frame, text="Faculty", font=self.font_serif_bold, bg=self.maroon_btn, fg=self.white,
+            bd=0, padx=20, pady=8, width=10, command=trigger_access_denied
+        ).grid(row=0, column=1, padx=10)
+
+    def open_create_account_window(self):
+        create_win = tk.Toplevel(self.root)
+        create_win.title("Create an Account")
+        create_win.geometry("450x390") 
+        create_win.configure(bg=self.maroon_card)
+        create_win.resizable(False, False)
+        create_win.transient(self.root)
+        create_win.grab_set()
+
+        cx = self.root.winfo_x() + (self.root.winfo_width() // 2) - 225
+        cy = self.root.winfo_y() + (self.root.winfo_height() // 2) - 195
+        create_win.geometry(f"+{cx}+{cy}")
+
+        tk.Label(create_win, text="Create a New Account", font=("Georgia", 18, "bold"), fg=self.white, bg=self.maroon_card).pack(pady=(25, 20))
+        
+        fields = ["Full Name", "PUP WebMail / Username", "Password"]
+        entries = {}
+        for field in fields:
+            lbl = tk.Label(create_win, text=field, font=self.font_small_serif, fg=self.yellow, bg=self.maroon_card)
+            lbl.pack(anchor="w", padx=55, pady=(8, 2))
+            entry = tk.Entry(create_win, font=self.font_serif, bd=0, width=32)
+            entry.pack(ipady=6, padx=55)
+            if field == "Password":
+                entry.config(show="•")
+            entries[field] = entry
+
+        def submit_registration():
+            if any(not e.get().strip() for e in entries.values()):
+                messagebox.showerror("Validation Error", "All fields are required.", parent=create_win)
+            else:
+                messagebox.showinfo("Account Created", "Your registration was successful!", parent=create_win)
+                create_win.destroy()
+
+        tk.Button(create_win, text="Submit Registration", font=self.font_serif_bold, bg=self.yellow, fg=self.black, bd=0, width=28, pady=6, command=submit_registration).pack(pady=(30, 10))
+
+    def open_forgot_password_window(self):
+        forgot_win = tk.Toplevel(self.root)
+        forgot_win.title("Reset Password Portal")
+        forgot_win.geometry("450x320") 
+        forgot_win.configure(bg=self.maroon_card)
+        forgot_win.resizable(False, False)
+        forgot_win.transient(self.root)
+        forgot_win.grab_set()
+
+        fx = self.root.winfo_x() + (self.root.winfo_width() // 2) - 225
+        fy = self.root.winfo_y() + (self.root.winfo_height() // 2) - 160
+        forgot_win.geometry(f"+{fx}+{fy}")
+
+        tk.Label(forgot_win, text="Creating a new password", font=("Georgia", 16, "bold"), fg=self.white, bg=self.maroon_card).pack(pady=(25, 15))
+
+        tk.Label(forgot_win, text="PUP WebMail Address", font=self.font_small_serif, fg=self.yellow, bg=self.maroon_card).pack(anchor="w", padx=55, pady=(8, 2))
+        email_entry = tk.Entry(forgot_win, font=self.font_serif, bd=0, width=32)
+        email_entry.pack(ipady=6, padx=55)
+
+        tk.Label(forgot_win, text="Enter New Password", font=self.font_small_serif, fg=self.yellow, bg=self.maroon_card).pack(anchor="w", padx=55, pady=(8, 2))
+        new_pass_entry = tk.Entry(forgot_win, font=self.font_serif, bd=0, width=32, show="•")
+        new_pass_entry.pack(ipady=6, padx=55)
+
+        def submit_reset():
+            if not email_entry.get().strip() or not new_pass_entry.get().strip():
+                messagebox.showerror("Error", "Please fill in all requested fields.", parent=forgot_win)
+            else:
+                messagebox.showinfo("Success", "Password updated successfully!", parent=forgot_win)
+                forgot_win.destroy()
+
+        tk.Button(forgot_win, text="Update Password", font=self.font_serif_bold, bg=self.yellow, fg=self.black, bd=0, width=28, pady=6, command=submit_reset).pack(pady=(30, 10))
+
+    def layout(self, event):
+        w = self.root.winfo_width()
+        h = self.root.winfo_height()
+
+        if w < 100 or h < 100:
+            return
+
+        if self.blurred_bg:
+            resized_bg = self.blurred_bg.resize((w, h), Image.Resampling.LANCZOS)
+            self.bg_photo = ImageTk.PhotoImage(resized_bg)
+            self.main_canvas.itemconfig(self.bg_canvas_id, image=self.bg_photo)
+
+        card_w, card_h = 430, 530
+        card_x1 = (w - card_w) // 2
+        card_y1 = (h - card_h) // 2 + 50
+        card_x2 = card_x1 + card_w
+        card_y2 = card_y1 + card_h
+
+        # --- GLOBAL WINDOW HORIZONTAL CENTERING ---
+        left_text_bbox = self.main_canvas.bbox(self.univ_text_id)
+        left_header_end_x = left_text_bbox[2] if left_text_bbox else 360
+
+        sep_x = left_header_end_x + 30
+        self.main_canvas.coords(self.sep_line_id, sep_x, 40, sep_x, 80)
+
+        global_center_x = w // 2
+
+        # Centering Line 1
+        total_title_width = sum(self.title_font.measure(text) for text, _ in self.title_segments)
+        current_title_x = global_center_x - (total_title_width // 2)
+        for i, seg_id in enumerate(self.title_canvas_ids):
+            text, _ = self.title_segments[i]
+            self.main_canvas.coords(seg_id, current_title_x, 52)  
+            current_title_x += self.title_font.measure(text)
+
+        # Centering Line 2
+        total_desc_width = sum(self.desc_font.measure(text) for text, _ in self.danas_desc_segments)
+        current_desc_x = global_center_x - (total_desc_width // 2)
+        for i, seg_id in enumerate(self.danas_desc_ids):
+            text, _ = self.danas_desc_segments[i]
+            self.main_canvas.coords(seg_id, current_desc_x, 74)   
+            current_desc_x += self.desc_font.measure(text)
+
+        # Card boundaries
+        self.main_canvas.coords(self.login_card_id, card_x1, card_y1, card_x2, card_y2)
+        
+        pad_x = 45
+        self.main_canvas.coords(self.login_header_id, card_x1 + pad_x, card_y1 + 50)
+        self.main_canvas.coords(self.user_win_id, card_x1 + pad_x, card_y1 + 140)
+        self.main_canvas.coords(self.pass_win_id, card_x1 + pad_x, card_y1 + 225)
+        
+        row_y = card_y1 + 320
+        self.main_canvas.coords(self.login_btn_id, card_x1 + pad_x, row_y)
+        self.main_canvas.coords(self.forgot_link_id, card_x2 - pad_x, row_y + 15)
+        
+        self.main_canvas.coords(self.create_account_win_id, card_x1 + pad_x, card_y1 + 420)
+        self.main_canvas.coords(self.photo_credit_id, 50, h - 50)
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = DANASLogin(root)
+    root.mainloop()

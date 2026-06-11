@@ -1,0 +1,818 @@
+import tkinter as tk
+from tkinter import messagebox, filedialog
+from PIL import Image, ImageTk, ImageFilter
+import sys
+import os
+
+sys.path.append(
+    os.path.dirname(
+        os.path.dirname(
+            os.path.abspath(__file__)
+        )
+    )
+)
+from Backend.course_manager import (
+    add_course as db_add_course, 
+    get_courses, 
+    update_course, 
+    delete_course,
+    get_course_count
+)
+
+import shutil
+from Backend.material_manager import (
+    add_material, 
+    get_materials, 
+    get_materials_by_id, 
+    get_materials_by_course, 
+    delete_material,
+    get_material_count,
+    get_latest_materials
+)
+
+class FacultyDashboard:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("DANAS - Faculty Dashboard")
+        self.root.state("zoomed")
+        self.root.resizable(False, False)
+        
+        self.main_panel = None
+
+        self.pdf_files = []
+
+        self.refresh_courses()
+
+        Base_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+        BG_IMAGE = os.path.join(Base_DIR, "Assets", "img 3.png")
+        LOGO_IMAGE = os.path.join(Base_DIR, "Assets", "img 2.png")
+
+        screen_width = self.root.winfo_screenwidth()
+        screen_height = self.root.winfo_screenheight()
+
+        try:
+            bg = Image.open(BG_IMAGE)
+            bg = bg.resize((screen_width, screen_height), Image.Resampling.LANCZOS)
+            bg = bg.filter(ImageFilter.GaussianBlur(2))
+
+            self.bg_photo = ImageTk.PhotoImage(bg)
+
+            self.canvas = tk.Canvas(root, width=screen_width, height=screen_height, highlightthickness=0)
+            self.canvas.pack(fill="both", expand=True)
+            self.canvas.create_image(0, 0, image=self.bg_photo, anchor="nw")
+
+        except Exception:
+            self.canvas = tk.Canvas(
+                root,
+                width=screen_width,
+                height=screen_height,
+                bg="#120202",
+                highlightthickness=0
+            )
+            self.canvas.pack(fill="both", expand=True)
+
+        try:
+            logo = Image.open(LOGO_IMAGE)
+            logo = logo.resize((60, 60))
+            self.logo_photo = ImageTk.PhotoImage(logo)
+            self.canvas.create_image(95, 75, image=self.logo_photo)
+
+        except Exception:
+            pass
+
+        self.canvas.create_text(
+            260, 75,
+            text="Polytechnic University of the\nPhilippines",
+            fill="white",
+            font=("Georgia", 13, "bold"),
+            justify="left"
+        )
+
+        self.sidebar = tk.Frame(
+            root,
+            bg="#3d080a",
+            width=330,
+            height=540,
+            highlightbackground="white",
+            highlightthickness=1
+        )
+        self.sidebar.pack_propagate(False)
+
+        self.canvas.create_window(
+            60, 120,
+            anchor="nw",
+            window=self.sidebar
+        )
+
+        self.build_sidebar()
+
+        self.right_panel = tk.Frame(
+            root,
+            bg = "#3d080a",
+            width = 330,
+            height = 540,
+            highlightbackground= "white",
+            highlightthickness=1
+        )
+
+        self.right_panel.pack_propagate(False)
+
+        screen_width = self.root.winfo_screenwidth()
+
+        right_panel_x = screen_width - 347
+
+        self.canvas.create_window(
+            right_panel_x, 120,
+            anchor = "nw",
+            window = self.right_panel
+        )
+
+        self.build_right_panel()
+
+    
+        self.canvas.create_text(
+            830, 150,
+            text="Faculty Dashboard",
+            fill="white",
+            font=("Georgia", 42, "bold")
+        )
+
+        self.canvas.create_text(
+            830, 210,
+            text="Digital Academy for Navigating Academic Studies",
+            fill="#dba413",
+            font=("Georgia", 16)
+        )
+
+        self.show_course_list()
+
+    def refresh_courses(self):
+        self.courses = []
+
+        for course in get_courses():
+            self.courses.append({
+                "id": course[0],
+                "checked": False,
+                "name": course[1],
+                "code": course[2]
+            })
+
+    def build_sidebar(self):
+        profile_frame = tk.Frame(self.sidebar, bg="#3d080a")
+        profile_frame.pack(fill="x", pady=(20, 15))
+
+        tk.Label(
+            profile_frame,
+            text="👤",
+            bg="#3d080a",
+            fg="#dba413",
+            font=("Arial", 42)
+        ).pack()
+
+        tk.Label(
+            profile_frame,
+            text="Faculty Portal",
+            bg="#3d080a",
+            fg="white",
+            font=("Georgia", 18)
+        ).pack(pady=(5, 10))
+
+        tk.Frame(self.sidebar, bg="#dba413", height=1).pack(
+            fill="x", padx=20, pady=10
+        )
+
+        buttons = [
+            ("📚         Course List", self.show_course_list),
+            ("➕         Add Course", self.show_add_course),
+            ("✏️         Edit Course", self.show_edit_course),
+            ("🗑️   Delete Course", self.delete_checked_confirm),
+            ("📄         Upload PDF", self.show_upload_pdf),
+        ]
+
+        for text, cmd in buttons:
+            tk.Button(
+                self.sidebar,
+                text=text,
+                command=cmd,
+                bg="#dba413",
+                fg="#3d080a",
+                relief="flat",
+                font=("Georgia", 12),
+                width=22,
+                height=2
+            ).pack(pady=6)
+
+        tk.Button(
+            self.sidebar,
+            text="LOG OUT",
+            bg="#dba413",
+            fg="#3d080a",
+            relief="flat",
+            font=("Georgia", 12, "bold"),
+            width=22,
+            height=2,
+            command=self.logout
+        ).pack(side="bottom", pady=15)
+
+    def build_right_panel(self):
+
+        for widget in self.right_panel.winfo_children():
+            widget.destroy()
+
+        tk.Label(
+            self.right_panel,
+            text = "Faculty Overview",
+            bg = "#3d080a",
+            fg = "#dba413",
+            font = ("Georgia", 16, "bold")
+        ).pack(pady=20)
+
+        course_count = get_course_count()
+        material_count = get_material_count()
+        latest = get_latest_materials()
+
+        if latest:
+            latest_text = latest
+        else:
+            latest_text = "No uploads yet"
+
+        tk.Label(
+            self.right_panel,
+            text = f"\nCourse: {course_count}",
+            bg="#3d080a",
+            fg = "white",
+            font = ("Georgia", 12)
+        ).pack(pady=8)
+
+        tk.Label(
+            self.right_panel,
+            text = f"\nMaterial: {material_count}",
+            bg="#3d080a",
+            fg = "white",
+            font = ("Georgia", 12)
+        ).pack(pady=8)
+
+        tk.Label(
+            self.right_panel,
+            text = "\nLatest Upload",
+            bg="#3d080a",
+            fg = "#dba413",
+            font = ("Georgia", 12, "bold")
+        ).pack(pady=(15, 5))
+
+        tk.Label(
+            self.right_panel,
+            text = str(latest_text),
+            bg="#3d080a",
+            fg = "white",
+            wraplength=280,
+            justify="left"
+        ).pack(pady=5)
+
+    def clear_panel(self):
+        if self.main_panel:
+            self.main_panel.destroy()
+
+        self.main_panel = tk.Frame(
+            self.root,
+            bg="#3d080a",
+            width=760,
+            height=420
+        )
+        self.main_panel.pack_propagate(False)
+
+        self.canvas.create_window(
+            420, 240,
+            anchor="nw",
+            window=self.main_panel
+        )
+
+    def show_course_list(self):
+        self.clear_panel()
+
+        tk.Label(
+            self.main_panel,
+            text="📚Course List",
+            bg="#3d080a",
+            fg="white",
+            font=("Georgia", 26)
+        ).pack(pady=10)
+
+        tk.Frame(
+            self.main_panel,
+            bg="#dba413",
+            height=2
+            ).pack(fill="x", padx=40, pady=(0, 25))
+        
+        
+        table_container = tk.Frame(self.main_panel, bg="#dba413", height=260)
+        table_container.pack(fill="x", padx=20, pady=20)
+        table_container.pack_propagate(False)
+        
+        scrollbar = tk.Scrollbar(table_container)
+        scrollbar.pack(side="right", fill="y")
+        
+        canvas = tk.Canvas(
+             table_container,
+             bg="#dba413",
+             highlightthickness=0
+             )
+        
+        canvas.pack(side="left", fill="both", expand=True)
+        
+        scrollbar.config(command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        
+        table = tk.Frame(canvas, bg="#dba413")
+        canvas_window = canvas.create_window(
+             (0, 0),
+             window=table,
+             anchor="nw"
+             )
+        
+        def on_frame_configure(event):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+        table.bind("<Configure>", on_frame_configure)
+
+        def on_canvas_configure(event):
+            canvas.itemconfig(canvas_window, width=event.width)
+
+        canvas.bind("<Configure>", on_canvas_configure)
+
+        def _on_mousewheel(event):
+            canvas.yview_scroll(
+                int(-1 * (event.delta / 120)),
+                "units"
+            )
+
+        canvas.bind_all("<MouseWheel>", _on_mousewheel)
+
+        # ===== TABLE HEADERS =====
+        tk.Label(
+            table,
+            text="Course Name",
+            bg="#dba413",
+            fg="#3d080a",
+            font=("Georgia", 11, "bold")
+        ).grid(row=0, column=1, sticky="w", padx=(0, 20), pady=(10, 8))
+
+        tk.Label(
+            table,
+            text="Course Code",
+            bg="#dba413",
+            fg="#3d080a",
+            font=("Georgia", 11, "bold")
+        ).grid(row=0, column=2, padx=20, pady=(10, 8))
+
+        tk.Frame(
+            table,
+            bg="#3d080a",
+            height=1
+        ).grid(
+            row=1,
+            column=0,
+            columnspan=999,
+            sticky="ew",
+            pady=(0, 8)
+        )
+
+        for row, course in enumerate(self.courses, start=2):
+            chk = "☑" if course["checked"] else "☐"
+
+            tk.Button(
+                table,
+                text=chk,
+                relief="flat",
+                bg="#dba413",
+                command=lambda idx=row-2: self.toggle_checkbox(idx)
+            ).grid(row=row, column=0, padx=10, pady=8)
+
+            tk.Label(
+                table,
+                text=course["name"],
+                bg="#dba413",
+                width=40,
+                anchor="w"
+            ).grid(row=row, column=1, sticky="w")
+
+            tk.Label(
+                table,
+                text=course["code"],
+                bg="#dba413"
+            ).grid(row=row, column=2, padx=20)
+
+    def toggle_checkbox(self, index):
+        self.courses[index]["checked"] = not self.courses[index]["checked"]
+        self.show_course_list()
+
+    def show_add_course(self):
+        self.clear_panel()
+
+        tk.Label(
+            self.main_panel,
+            text="➕Add Course",
+            bg="#3d080a",
+            fg="white",
+            font=("Georgia", 26)
+        ).pack(pady=20)
+        
+        tk.Frame(
+            self.main_panel,
+            bg="#dba413",
+            height=2
+        ).pack(fill="x", padx=40, pady=(0, 25))
+
+
+        tk.Label(self.main_panel, text="Course Name", bg="#3d080a", fg="#dba413").pack()
+        self.add_name = tk.Entry(self.main_panel, width=50)
+        self.add_name.pack(pady=10)
+
+        tk.Label(self.main_panel, text="Course Code", bg="#3d080a", fg="#dba413").pack()
+        self.add_code = tk.Entry(self.main_panel, width=50)
+        self.add_code.pack(pady=10)
+
+        tk.Button(
+            self.main_panel,
+            text="Add Course",
+            bg="#dba413",
+            command=self.add_course
+        ).pack(pady=20)
+
+    def add_course(self):
+        name = self.add_name.get().strip()
+        code = self.add_code.get().strip()
+
+        if not name or not code:
+            messagebox.showwarning("Missing Data", "Please complete all fields.")
+            return
+        
+        try:
+            db_add_course(name, code)
+
+        except Exception as e:
+            messagebox.showerror("Error", str(e))
+            return  
+
+        messagebox.showinfo(
+            "Success",
+            "Course added successfully."
+        )
+
+        self.refresh_courses()
+        self.show_course_list()
+        self.build_right_panel()
+        
+
+    def get_selected_course_index(self):
+        selected = [i for i, c in enumerate(self.courses) if c["checked"]]
+
+        if len(selected) == 0:
+            messagebox.showwarning(
+                "No Selection",
+                "Please select one course to edit."
+            )
+            return None
+
+        if len(selected) > 1:
+            messagebox.showwarning(
+                "Multiple Selection",
+                "Please select only one course to edit."
+            )
+            return None
+
+        return selected[0]
+
+    def show_edit_course(self):
+        index = self.get_selected_course_index()
+
+        if index is None:
+            return
+
+        course = self.courses[index]
+
+        self.clear_panel()
+
+        tk.Label(
+            self.main_panel,
+            text="✏️Edit Course",
+            bg="#3d080a",
+            fg="white",
+            font=("Georgia", 26)
+        ).pack(pady=20)
+        
+        tk.Frame(
+            self.main_panel,
+            bg="#dba413",
+            height=2
+            ).pack(fill="x", padx=40, pady=(0, 25))
+
+
+        form = tk.Frame(self.main_panel, bg="#3d080a")
+        form.pack(pady=30)
+
+        tk.Label(
+            form,
+            text="Course Name:",
+            bg="#3d080a",
+            fg="#FFD166",
+            font=("Georgia", 20)
+        ).grid(row=0, column=0, padx=10, pady=15, sticky="e")
+
+        self.edit_name = tk.Entry(form, width=40)
+        self.edit_name.grid(row=0, column=1, padx=10)
+        self.edit_name.insert(0, course["name"])
+
+        tk.Label(
+            form,
+            text="Course Code:",
+            bg="#3d080a",
+            fg="#dba413",
+            font=("Georgia", 20)
+        ).grid(row=1, column=0, padx=10, pady=15, sticky="e")
+
+        self.edit_code = tk.Entry(form, width=40)
+        self.edit_code.grid(row=1, column=1, padx=10)
+        self.edit_code.insert(0, course["code"])
+
+        tk.Button(
+            self.main_panel,
+            text="Done",
+            bg="#dba413",
+            width=12,
+            command=lambda: self.save_course_changes(index)
+        ).pack(pady=20)
+
+    def save_course_changes(self, index):
+        name = self.edit_name.get().strip()
+        code = self.edit_code.get().strip()
+
+        if not name or not code:
+            messagebox.showwarning(
+                "Missing Data",
+                "Please complete all fields."
+            )
+            return
+
+        course_id = self.courses[index]["id"]
+        update_course(course_id, name, code)
+
+        messagebox.showinfo(
+            "Success",
+            "Course updated successfully."
+        )
+
+        self.refresh_courses()
+        self.show_course_list()
+
+    def delete_checked_confirm(self):
+        selected = [c for c in self.courses if c["checked"]]
+
+        if not selected:
+            messagebox.showwarning(
+                "No Selection",
+                "Please select at least one course."
+            )
+            return
+
+        answer = messagebox.askyesno(
+            "Delete Course",
+            "Are you sure you want to delete the selected courses?"
+        )
+
+        if answer:
+            for course in selected:
+                delete_course(course["id"])
+            
+        self.refresh_courses()
+        self.show_course_list()
+        self.build_right_panel()
+
+    def show_upload_pdf(self):
+        self.clear_panel()
+
+        header_frame = tk.Frame(
+            self.main_panel, 
+            bg="#3d080a"
+        )
+        header_frame.pack(fill="x", padx=30, pady=10)
+
+        tk.Label(
+            header_frame,
+            text="Files",
+            bg="#3d080a",
+            fg="#dba413",
+            font=("Georgia", 26)
+        ).pack(side="left")
+
+        tk.Button(
+            header_frame,
+            text="Upload PDF",
+            bg="#dba413",
+            fg="#3d080a",
+            font=("Georgia", 11, "bold"),
+            command=self.upload_pdf_file
+        ).pack(side="right")
+
+        tk.Frame(
+            self.main_panel,
+            bg="#dba413",
+            height=2
+        ).pack(fill="x", padx=40, pady=(0, 25))
+
+        table_container = tk.Frame(
+            self.main_panel,
+            bg="#3d080a",
+            height=220
+        )
+        table_container.pack(fill="x", padx=20, pady=10)
+        table_container.pack_propagate(False)
+
+        scrollbar = tk.Scrollbar(table_container)
+        scrollbar.pack(side="right", fill="y")
+
+        canvas = tk.Canvas(
+            table_container,
+            bg="#3d080a",
+            highlightthickness=0
+        )
+        canvas.pack(side="left", fill="both", expand=True)
+
+        scrollbar.config(command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+
+        files_frame = tk.Frame(
+            canvas,
+            bg="#3d080a"
+        )
+
+        canvas_window = canvas.create_window(
+            (0, 0),
+            window=files_frame,
+            anchor="nw"
+        )
+
+        def on_frame_configure(event):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+        files_frame.bind("<Configure>", on_frame_configure)
+
+        def on_canvas_configure(event):
+            canvas.itemconfig(canvas_window, width=event.width)
+
+        canvas.bind("<Configure>", on_canvas_configure)
+
+        def _on_mousewheel(event):
+            canvas.yview_scroll(
+                int(-1 * (event.delta / 120)),
+                "units"
+            )
+        
+        canvas.bind_all("<MouseWheel>", _on_mousewheel)
+
+        for course in self.courses:
+
+            tk.Label(
+                files_frame,
+                text=f"📚 {course['name']}",
+                bg="#3d080a",
+                fg="#FFD166",
+                font=("Georgia", 13, "bold")
+            ).pack(anchor="w", pady=(10, 2))
+
+            materials = get_materials_by_course(course["id"])
+
+            if not materials:
+                tk.Label(
+                    files_frame,
+                    text="No files uploaded.",
+                    bg="#3d080a",
+                    fg="white"
+                ).pack(anchor="w", padx=25)
+
+            else:
+                for material in materials:
+
+                    row = tk.Frame(
+                        files_frame,
+                        bg="#3d080a"
+                    )
+                    row.pack(fill="x", padx=25, pady=2)
+
+                    tk.Button(
+                        row,
+                        text=f"📄 {material[3]}",
+                        bg="#3d080a",
+                        fg="#dba413",
+                        relief="flat",
+                        cursor="hand2",
+                        command=lambda path=material[4]: 
+                        self.open_pdf(path)
+                    ).pack(side="left")
+
+                    tk.Label(
+                        row,
+                        text=f"Uploaded: {material[5]}",
+                        bg="#3d080a",
+                        fg="white",
+                        font=("Arial", 9)
+                    ).pack(side="left", padx=10)
+        
+                    tk.Button(
+                        row,
+                        text="Delete",
+                        bg="#dba413",
+                        fg="#3d080a",
+                        command=lambda m_id=material[0]: 
+                        self.delete_pdf(m_id)
+                    ).pack(side="left", padx=10)
+
+    def upload_pdf_file(self):
+        index = self.get_selected_course_index()
+
+        if index is None:
+            return
+
+        filepath = filedialog.askopenfilename(
+            filetypes=[("PDF Files", "*.pdf")],
+        )
+
+        if not filepath:
+            return
+        
+        filename = os.path.basename(filepath)
+
+        destination = os.path.join("Uploads/PDFs", filename)
+
+        shutil.copy(filepath, destination)
+
+        course_id = self.courses[index]["id"]
+
+        add_material(
+            course_id,
+            filename,
+            filename,
+            destination
+        )
+
+        messagebox.showinfo(
+            "Success",
+            f"{filename} uploaded successfully."
+        )
+
+        self.show_upload_pdf()
+        self.build_right_panel()
+
+    
+    def open_pdf(self, path):
+        try:
+            os.startfile(path)
+        except Exception as e:
+            messagebox.showerror(
+                "Error",
+                f"Could not open file:\n{e}"
+            )
+
+    def delete_pdf(self, material_id):
+        answer = messagebox.askyesno(
+            "Delete File",
+            "Are you sure you want to delete this file?"
+        )
+
+        if not answer:
+            return
+
+        material = get_materials_by_id(material_id)
+
+        if material:
+            pdf_path = material[4]
+
+            if os.path.exists(pdf_path):
+                os.remove(pdf_path)
+            
+        delete_material(material_id)
+
+
+        messagebox.showinfo(
+                "Deleted",
+                "File deleted successfully."
+        )
+
+        self.show_upload_pdf()
+        self.build_right_panel()
+
+    def logout(self):
+        answer = messagebox.askyesno(
+            "Logout",
+            "Are you sure you want to logout?"
+        )
+
+        if answer:
+            self.root.destroy()
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = FacultyDashboard(root)
+    root.mainloop()
